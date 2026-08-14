@@ -31,16 +31,28 @@
   window.auth = firebase.auth();
   window.db = firebase.firestore();
 
-  window.collection = (d, n) => d.collection(n);
-  window.doc = (d, id) => d.doc(id);
+  // Supports paths with multiple segments:
+  // collection(db, "orders", orderId, "messages")
+  window.collection = (d, ...segments) =>
+    d.collection(segments.join("/"));
 
-  window.addDoc = (r, data) => r.add(data);
-  window.updateDoc = (r, data) => r.update(data);
+  // Supports:
+  // doc(db, "users", userId)
+  // doc(db, "orders", orderId)
+  window.doc = (d, ...segments) =>
+    d.doc(segments.join("/"));
 
-  window.setDoc = (r, data) =>
-    r.set(data, { merge: true });
+  window.addDoc = (r, data) =>
+    r.add(data);
 
-  window.getDoc = r => r.get();
+  window.updateDoc = (r, data) =>
+    r.update(data);
+
+  window.setDoc = (r, data, options = { merge: true }) =>
+    r.set(data, options);
+
+  window.getDoc = r =>
+    r.get();
 
   window.onSnapshot = (r, cb, err) =>
     r.onSnapshot(cb, err);
@@ -59,11 +71,17 @@
 
   window.createUserWithEmailAndPassword =
     (email, password) =>
-      window.auth.createUserWithEmailAndPassword(email, password);
+      window.auth.createUserWithEmailAndPassword(
+        email,
+        password
+      );
 
   window.signInWithEmailAndPassword =
     (email, password) =>
-      window.auth.signInWithEmailAndPassword(email, password);
+      window.auth.signInWithEmailAndPassword(
+        email,
+        password
+      );
 
   window.signInAnonymously = () =>
     window.auth.signInAnonymously();
