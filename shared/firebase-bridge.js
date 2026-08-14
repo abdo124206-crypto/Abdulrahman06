@@ -1,6 +1,6 @@
 (function () {
   const config = {
-    apiKey: "AIzaSyC77sPNpLHd_x6kSNfWul6n3cK628yFR24",
+    apiKey: "AIzaSyC77sPNpLHd_X6kSNfWul6n3cK628yFR24",
     authDomain: "al-prince-food.firebaseapp.com",
     projectId: "al-prince-food",
     storageBucket: "al-prince-food.firebasestorage.app",
@@ -9,88 +9,171 @@
     measurementId: "G-VZC4QDNLBC"
   };
 
-  window.firebaseReady = false;
-
-  if (typeof firebase !== "undefined") {
-    try {
-      if (!firebase.apps.length) {
-        firebase.initializeApp(config);
-      }
-
-      window.firebaseReady = true;
-    } catch (e) {
-      console.error("Firebase initialization failed:", e);
-    }
-  }
-
-  if (!window.firebaseReady) {
+  if (typeof firebase === "undefined") {
     console.error("Firebase SDK is not available.");
     return;
   }
 
+  try {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(config);
+    }
+  } catch (e) {
+    console.error("Firebase initialization failed:", e);
+  }
+
+  window.firebaseReady = true;
+
   window.auth = firebase.auth();
   window.db = firebase.firestore();
 
-  // Supports paths with multiple segments:
-  // collection(db, "orders", orderId, "messages")
-  window.collection = (d, ...segments) =>
-    d.collection(segments.join("/"));
+  /* =========================
+     FIRESTORE
+  ========================= */
 
-  // Supports:
-  // doc(db, "users", userId)
-  // doc(db, "orders", orderId)
-  window.doc = (d, ...segments) =>
-    d.doc(segments.join("/"));
+  window.collection = function (db, name) {
+    return db.collection(name);
+  };
 
-  window.addDoc = (r, data) =>
-    r.add(data);
+  window.doc = function (db, ...segments) {
+    return db.collection(segments[0]).doc(segments[1]);
+  };
 
-  window.updateDoc = (r, data) =>
-    r.update(data);
+  window.addDoc = function (ref, data) {
+    return ref.add(data);
+  };
 
-  window.setDoc = (r, data, options = { merge: true }) =>
-    r.set(data, options);
+  window.updateDoc = function (ref, data) {
+    return ref.update(data);
+  };
 
-  window.getDoc = r =>
-    r.get();
+  window.setDoc = function (ref, data) {
+    return ref.set(data, { merge: true });
+  };
 
-  window.onSnapshot = (r, cb, err) =>
-    r.onSnapshot(cb, err);
+  window.getDoc = function (ref) {
+    return ref.get();
+  };
 
-  window.query = (r, ...constraints) =>
-    constraints.reduce((q, c) => c(q), r);
+  window.onSnapshot = function (ref, callback, errorCallback) {
+    return ref.onSnapshot(callback, errorCallback);
+  };
 
-  window.where = (field, op, value) =>
-    q => q.where(field, op, value);
+  window.query = function (ref, ...constraints) {
+    return constraints.reduce(
+      (q, constraint) => constraint(q),
+      ref
+    );
+  };
 
-  window.orderBy = (field, direction) =>
-    q => q.orderBy(field, direction);
+  window.where = function (field, operator, value) {
+    return function (q) {
+      return q.where(field, operator, value);
+    };
+  };
 
-  window.serverTimestamp = () =>
-    firebase.firestore.FieldValue.serverTimestamp();
+  window.orderBy = function (field, direction) {
+    return function (q) {
+      return q.orderBy(field, direction);
+    };
+  };
 
-  window.createUserWithEmailAndPassword =
-    (email, password) =>
-      window.auth.createUserWithEmailAndPassword(
-        email,
-        password
+  window.serverTimestamp = function () {
+    return firebase.firestore.FieldValue.serverTimestamp();
+  };
+
+  /* =========================
+     AUTH
+  ========================= */
+
+  window.createUserWithEmailAndPassword = function (
+    authOrEmail,
+    emailOrPassword,
+    maybePassword
+  ) {
+    if (
+      authOrEmail &&
+      typeof authOrEmail.createUserWithEmailAndPassword === "function"
+    ) {
+      return authOrEmail.createUserWithEmailAndPassword(
+        emailOrPassword,
+        maybePassword
       );
+    }
 
-  window.signInWithEmailAndPassword =
-    (email, password) =>
-      window.auth.signInWithEmailAndPassword(
-        email,
-        password
+    return window.auth.createUserWithEmailAndPassword(
+      authOrEmail,
+      emailOrPassword
+    );
+  };
+
+  window.signInWithEmailAndPassword = function (
+    authOrEmail,
+    emailOrPassword,
+    maybePassword
+  ) {
+    if (
+      authOrEmail &&
+      typeof authOrEmail.signInWithEmailAndPassword === "function"
+    ) {
+      return authOrEmail.signInWithEmailAndPassword(
+        emailOrPassword,
+        maybePassword
       );
+    }
 
-  window.signInAnonymously = () =>
-    window.auth.signInAnonymously();
+    return window.auth.signInWithEmailAndPassword(
+      authOrEmail,
+      emailOrPassword
+    );
+  };
 
-  window.signOut = () =>
-    window.auth.signOut();
+  window.signInAnonymously = function (authInstance) {
+    if (
+      authInstance &&
+      typeof authInstance.signInAnonymously === "function"
+    ) {
+      return authInstance.signInAnonymously();
+    }
 
-  window.onAuthStateChanged = callback =>
-    window.auth.onAuthStateChanged(callback);
+    return window.auth.signInAnonymously();
+  };
+
+  window.signOut = function (authInstance) {
+    if (
+      authInstance &&
+      typeof authInstance.signOut === "function"
+    ) {
+      return authInstance.signOut();
+    }
+
+    return window.auth.signOut();
+  };
+
+  window.onAuthStateChanged = function (
+    authOrCallback,
+    maybeCallback
+  ) {
+    let authInstance;
+    let callback;
+
+    if (typeof authOrCallback === "function") {
+      authInstance = window.auth;
+      callback = authOrCallback;
+    } else {
+      authInstance = authOrCallback || window.auth;
+      callback = maybeCallback;
+    }
+
+    if (typeof callback !== "function") {
+      console.error(
+        "onAuthStateChanged: callback is not a function"
+      );
+      return function () {};
+    }
+
+    return authInstance.onAuthStateChanged(callback);
+  };
 
   console.log("Firebase connected successfully.");
 })();
